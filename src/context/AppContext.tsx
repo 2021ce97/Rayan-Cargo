@@ -115,7 +115,7 @@ interface AppContextType {
   trackedShipment: Shipment | null;
   trackByCnNumber: (cn: string) => Shipment | null;
   lookupShipmentByCnNumber: (cn: string) => Promise<Shipment | null>;
-  addShipment: (shipmentData: Omit<Shipment, 'id' | 'cnNumber' | 'statusHistory' | 'bookedAt'>) => Shipment;
+  addShipment: (shipmentData: Omit<Shipment, 'id' | 'cnNumber' | 'statusHistory' | 'bookedAt'>) => Promise<Shipment>;
   createCustomerPreBooking: (input: CustomerPreBookingInput) => Promise<Shipment>;
   confirmCustomerPreBooking: (shipmentId: string, details: {
     weightKg?: number;
@@ -376,57 +376,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [users, setUsers] = useState<User[]>([]);
 
-  // Helper to normalize and sanitize CN numbers to start from 1500 sequentially
-  const sanitizeCnList = (list: Shipment[]): Shipment[] => {
-    let nextAvailable = 1500;
-    return list.map(s => {
-      let cn = s.cnNumber || '';
-      const match = cn.match(/(?:ARM|RYN)?(?:-PR)?-?(\d+)/i);
-      if (match) {
-        const val = parseInt(match[1], 10);
-        // If it's a valid sequential number from 1500 to 99999, use ARM-<num>
-        if (val >= 1500 && val < 100000) {
-          if (val >= nextAvailable) {
-            nextAvailable = val + 1;
-          }
-          cn = `ARM-${val}`;
-        } else {
-          // Old random or 6-digit legacy number (e.g. 988809, 969214), assign next sequential number
-          cn = `ARM-${nextAvailable++}`;
-        }
-      } else {
-        cn = `ARM-${nextAvailable++}`;
-      }
-      return {
-        ...s,
-        cnNumber: cn
-      };
-    });
-  };
-
   // Shipments
   const [shipments, setShipments] = useState<Shipment[]>([]);
-
-  // Helper to generate the next sequential CN / Barcode number starting from 1500 with prefix ARM-
-  const getNextSequentialCn = (currentList: Shipment[], _isPreBooking: boolean = false): string => {
-    let maxSequentialNum = 1499; // Base so the first consignment starts from 1500
-    currentList.forEach(s => {
-      if (!s.cnNumber) return;
-      const match = s.cnNumber.match(/(?:ARM|RYN)?(?:-PR)?-?(\d+)/i);
-      if (match) {
-        const val = parseInt(match[1], 10);
-        // Strictly scan within the 1500..99999 sequence, ignoring legacy 6-digit numbers
-        if (!isNaN(val) && val >= 1500 && val < 100000) {
-          if (val > maxSequentialNum) {
-            maxSequentialNum = val;
-          }
-        }
-      }
-    });
-
-    const nextNum = maxSequentialNum + 1;
-    return `ARM-${nextNum}`;
-  };
 
   // Branch Expenses
   const [expenses, setExpenses] = useState<BranchExpense[]>([]);
@@ -2234,14 +2185,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
+  const saveNewShipment = async (newShipment: Omit<Shipment, 'id' | 'cnNumber'>): Promise<Shipment> => {
+    const response=await fetch('/api/shipments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newShipment)
+    });
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result?.success||!result?.shipment?.id||!result?.shipment?.cnNumber){
+      throw new Error(result?.error||'The parcel could not be saved to Supabase.');
+    }
+    const savedShipment=sanitizeShipmentFinancials(result.shipment as Shipment);
+    setShipments(prev => {
+      const withoutDuplicate=prev.filter(s=>s.id!==savedShipment.id);
+      return [savedShipment,...withoutDuplicate];
+    });
+    return savedShipment;
+  };
+
   // Customer Pre-booking
   const createCustomerPreBooking = async (input: CustomerPreBookingInput): Promise<Shipment> => {
     if (!input.productPriceAfn || Number(input.productPriceAfn) <= 0) {
       throw new Error('Product Price is mandatory and must be greater than 0.');
     }
 
-    const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-    const newCn = getNextSequentialCn(shipments, true);
     const now = new Date().toISOString();
     const originBranch = branches.find(b => b.id === input.originBranchId);
     const destBranch = branches.find(b => b.id === input.destinationBranchId);
@@ -2251,9 +2218,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const dComm = 70;
     const payout = Math.max(0, price - sFee - dComm);
 
-    const newShipment: Shipment = {
-      id: `shp_pr_${randomSuffix}`,
-      cnNumber: newCn,
+    const newShipment: Omit<Shipment, 'id' | 'cnNumber'> = {
       originBranchId: input.originBranchId,
       destinationBranchId: input.destinationBranchId,
       currentBranchId: input.originBranchId,
@@ -2320,20 +2285,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     try {
-      const response=await fetch('/api/shipments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newShipment)
-      });
-      const result=await response.json().catch(()=>null);
-      if(!response.ok||!result?.success||!result?.shipment){
-        throw new Error(result?.error||'The parcel could not be saved to Supabase.');
-      }
-      const savedShipment=sanitizeShipmentFinancials(result.shipment as Shipment);
-      setShipments(prev => {
-        const withoutDuplicate=prev.filter(s=>s.id!==savedShipment.id&&s.cnNumber!==savedShipment.cnNumber);
-        return [savedShipment,...withoutDuplicate];
-      });
+      const savedShipment = await saveNewShipment(newShipment);
       showToast(`Parcel pre-booked with CN #${savedShipment.cnNumber}! Hand over to ${originBranch?.name || 'Origin Branch'} for weighing and price determination.`, 'success');
       return savedShipment;
     } catch(error:any) {
@@ -3026,9 +2978,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Add a new shipment (booking)
-  const addShipment = (shipmentData: Omit<Shipment, 'id' | 'cnNumber' | 'statusHistory' | 'bookedAt'> & { cnNumber?: string }): Shipment => {
-    const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-    const newCn = shipmentData.cnNumber || getNextSequentialCn(shipments, false);
+  const addShipment = async (shipmentData: Omit<Shipment, 'id' | 'cnNumber' | 'statusHistory' | 'bookedAt'>): Promise<Shipment> => {
     const now = new Date().toISOString();
     const originBranch = branches.find(b => b.id === shipmentData.originBranchId);
 
@@ -3037,10 +2987,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const remittance = shipmentData.originRemittanceDue || (shipmentData.financials.totalAmount - commission);
     const initialStatus: ShipmentStatus = shipmentData.status || 'booked';
 
-    const newShipment: Shipment = {
+    const newShipment: Omit<Shipment, 'id' | 'cnNumber'> = {
       ...shipmentData,
-      id: `shp_${randomSuffix}`,
-      cnNumber: newCn,
       transportationFee: transportFee,
       destBranchCommission: commission,
       originRemittanceDue: remittance,
@@ -3060,7 +3008,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]
     };
 
-    setShipments(prev => [newShipment, ...prev]);
+    const savedShipment = await saveNewShipment(newShipment);
 
     setBranches(prev => prev.map(b => {
       if (b.id === shipmentData.originBranchId) {
@@ -3073,16 +3021,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return b;
     }));
 
-    // Persist directly to Supabase Database (direct client & backend API)
-
-    fetch('/api/shipments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newShipment)
-    }).catch(err => console.error('Error adding shipment to Supabase:', err));
-
-    showToast(t('parcel_booked_successfully') || 'Parcel booked & synced to Supabase database!');
-    return newShipment;
+    return savedShipment;
   };
 
   // Report a Delivery Issue / Contact Attempt
