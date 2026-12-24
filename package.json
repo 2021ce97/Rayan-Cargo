@@ -16,10 +16,8 @@
     "@supabase/supabase-js": "^2.114.0",
     "canvas-confetti": "^1.9.4",
     "html2canvas-pro": "^2.4.3",
-    "jsbarcode": "^3.12.3",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
-    "qrcode.react": "^4.2.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "recharts": "^3.10.1"

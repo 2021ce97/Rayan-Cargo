@@ -43,7 +43,7 @@ const formatTazkira = (value: string) => {
   return [digits.slice(0,4),digits.slice(4,8),digits.slice(8,13)].filter(Boolean).join('-');
 };
 
-export const LoginPage: React.FC<{ initialCn?: string }> = ({ initialCn }) => {
+export const LoginPage: React.FC = () => {
   const { 
     t, 
     language, 
@@ -58,7 +58,7 @@ export const LoginPage: React.FC<{ initialCn?: string }> = ({ initialCn }) => {
   const [activeTab, setActiveTab] = useState<'track' | 'customer' | 'branch'>('track');
 
   // Public Tracking State
-  const [searchCn, setSearchCn] = useState(initialCn || '');
+  const [searchCn, setSearchCn] = useState('');
   const [trackedItem, setTrackedItem] = useState<Shipment | null>(null);
   const [searched, setSearched] = useState(false);
   const [trackError, setTrackError] = useState(false);
@@ -88,7 +88,8 @@ export const LoginPage: React.FC<{ initialCn?: string }> = ({ initialCn }) => {
   const [wrongPortalStaffDetected, setWrongPortalStaffDetected] = useState(false);
   const [isSubmittingCustomer, setIsSubmittingCustomer] = useState(false);
 
-  const searchParcel = async () => {
+  const handleTrackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!searchCn.trim() || isTracking) return;
     setSearched(true);
     setTrackError(false);
@@ -110,10 +111,6 @@ export const LoginPage: React.FC<{ initialCn?: string }> = ({ initialCn }) => {
       setIsTracking(false);
     }
   };
-
-  React.useEffect(() => {
-    if (initialCn) void searchParcel();
-  }, [initialCn]);
 
   const handleBranchLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -330,7 +327,7 @@ export const LoginPage: React.FC<{ initialCn?: string }> = ({ initialCn }) => {
                 {/* Search Box */}
                 <div className="bg-white/10 backdrop-blur-md p-2 rounded-2xl border border-white/30 shadow-2xl">
                   <form 
-                    onSubmit={event => { event.preventDefault(); void searchParcel(); }}
+                    onSubmit={handleTrackSubmit}
                     className="flex flex-col sm:flex-row gap-2"
                   >
                     <div className="relative flex-1">

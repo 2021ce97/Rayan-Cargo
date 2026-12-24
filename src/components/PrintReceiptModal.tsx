@@ -19,8 +19,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { QRCodeSVG } from 'qrcode.react';
-import { parcelTrackingUrl } from '../lib/parcelLabels';
+import { BarcodeGenerator, QRCodeVisual } from './BarcodeGenerator';
 import { 
   generateA4PdfFromElement, 
   generateThermalLabelPdf, 
@@ -382,8 +381,11 @@ export const PrintReceiptModal: React.FC = () => {
               <div className="border border-black p-1.5 mb-1.5 flex items-center justify-between gap-2" dir="ltr">
                 {/* Top-Left: Compact Scannable QR Code */}
                 <div className="shrink-0 flex flex-col items-center justify-center p-0.5 bg-white border border-black/20 rounded">
-                  <QRCodeSVG xmlns="http://www.w3.org/2000/svg" value={parcelTrackingUrl(shipment.cnNumber)} marginSize={4} title={shipment.cnNumber}
-                      className="w-11 h-11 object-contain"
+                  <img 
+                    src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Farmaghan-transfers.vercel.app%2F" 
+                    alt="Armaghan Transfers QR"
+                    className="w-11 h-11 object-contain"
+                    crossOrigin="anonymous"
                   />
                   <span className="text-[6.5px] font-bold text-slate-700 leading-none mt-0.5">
                     {l('Scan to Track', 'اسکن پیگیری')}
@@ -649,8 +651,11 @@ export const PrintReceiptModal: React.FC = () => {
                   </div>
                   {/* Real Tiny Scannable QR Code on the 80x80 label */}
                   <div className="shrink-0 flex items-center justify-center p-0.5 bg-white border border-neutral-300 rounded-md">
-                    <QRCodeSVG xmlns="http://www.w3.org/2000/svg" value={parcelTrackingUrl(shipment.cnNumber)} marginSize={4} title={shipment.cnNumber}
-                      className="w-12 h-12 object-contain"
+                    <img 
+                      src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Farmaghan-transfers.vercel.app%2F" 
+                      alt="QR"
+                      className="w-7 h-7 object-contain"
+                      crossOrigin="anonymous"
                     />
                   </div>
                 </div>
@@ -926,10 +931,13 @@ export const PrintReceiptModal: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Parcel tracking QR code */}
+                    {/* Highly Scannable Real QR Code for armaghan-transfers.vercel.app */}
                     <div className="shrink-0 flex flex-col items-center justify-center p-1.5 bg-white border border-slate-200 rounded-xl shadow-xs self-center">
-                      <QRCodeSVG xmlns="http://www.w3.org/2000/svg" value={parcelTrackingUrl(shipment.cnNumber)} marginSize={4} title={shipment.cnNumber}
-                      className="w-18 h-18 object-contain"
+                      <img 
+                        src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Farmaghan-transfers.vercel.app%2F" 
+                        alt="Armaghan Transfers System Login QR"
+                        className="w-18 h-18 object-contain"
+                        crossOrigin="anonymous"
                       />
                       <span className="text-[7.5px] font-black text-rose-700 tracking-tight text-center mt-1 uppercase" style={{ fontSize: '7.5px', lineHeight: '1' }}>
                         {l('Scan to Track', 'پیگیری آنلاین')}

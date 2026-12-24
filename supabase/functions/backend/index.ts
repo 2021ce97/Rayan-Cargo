@@ -350,19 +350,21 @@ Deno.serve(async(req)=>{
         row.is_customer_prebooked=true;
         row.is_pre_booking=true;
         row.status='pre_booked';
+        let lastError:any=null;
+        for(let attempt=0;attempt<5;attempt++){
+          const generated=await db.rpc('next_shipment_cn');
+          if(generated.error)throw generated.error;
+          row.cn_number=generated.data;
+          const inserted=await db.from('shipments').insert(row).select(SHIPMENT_DETAIL_COLUMNS).single();
+          if(!inserted.error)return json({success:true,shipment:mapShipment(inserted.data)},201);
+          lastError=inserted.error;
+          if(inserted.error.code!=='23505')throw inserted.error;
+        }
+        throw lastError||new Error('Could not allocate a unique consignment number.');
       }
-      row.id=(actor.role==='customer'?'shp_pr_':'shp_')+crypto.randomUUID();
-      let lastError:any=null;
-      for(let attempt=0;attempt<5;attempt++){
-        const generated=await db.rpc('next_shipment_cn');
-        if(generated.error)throw generated.error;
-        row.cn_number=generated.data;
-        const inserted=await db.from('shipments').insert(row).select(SHIPMENT_DETAIL_COLUMNS).single();
-        if(!inserted.error)return json({success:true,shipment:mapShipment(inserted.data)},201);
-        lastError=inserted.error;
-        if(inserted.error.code!=='23505')throw inserted.error;
-      }
-      throw lastError||new Error('Could not allocate a unique consignment number.');
+      const {data,error}=await db.from('shipments').upsert(row,{onConflict:'id'}).select(SHIPMENT_DETAIL_COLUMNS).single();
+      if(error)throw error;
+      return json({success:true,shipment:mapShipment(data)});
     }
     const sm=path.match(/^\/shipments\/([^/]+)(?:\/(status|print))?$/);
     if(sm&&['PUT','PATCH','DELETE','POST'].includes(req.method)){
