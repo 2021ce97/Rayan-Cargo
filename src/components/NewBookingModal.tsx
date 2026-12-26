@@ -215,7 +215,10 @@ export const NewBookingModal: React.FC = () => {
     setInitialStatus('booked');
   };
 
-  const handleSubmit = (andPrint: boolean) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (andPrint: boolean) => {
+    if (saving) return;
     if (!senderName.trim() || !senderPhone.trim()) {
       showToast(t('fill_contacts_warning') || 'Please provide Sender Name and Phone Number', 'warning', 'Required Information');
       return;
@@ -229,77 +232,84 @@ export const NewBookingModal: React.FC = () => {
       return;
     }
 
-    const newShipment = addShipment({
-      originBranchId,
-      destinationBranchId: destBranchId,
-      currentBranchId: originBranchId,
-      sender: {
-        name: senderName,
-        phone: senderPhone,
-        email: senderEmail,
-        nationalId: senderNid,
-        receiverTazkira: receiverNid.trim() || undefined,
-        address: senderAddress || 'Direct Branch Dropoff',
-        city: senderCity || originBranchObj?.city || 'Origin City',
-        province: senderProvince || originBranchObj?.province || 'Origin Province'
-      },
-      receiver: {
-        name: receiverName,
-        phone: receiverPhone,
-        altPhone: receiverAltPhone,
-        nationalId: receiverNid.trim() || undefined,
-        address: receiverAddress || 'Destination Branch Pickup',
-        city: receiverCity || destBranchObj?.city || 'Destination City',
-        province: receiverProvince || destBranchObj?.province || 'Destination Province'
-      },
-      packageInfo: {
-        category,
-        weightKg,
-        pieces,
-        dimensions,
-        description: description || `${pieces} package(s) of ${category}`,
-        serviceType,
-        isFragile
-      },
-      financials: {
-        productPrice: Number(productPriceAfn) || 0,
-        serviceFee: totalServiceFee,
-        destBranchCommission: Number(destCommission) || 0,
-        discountAmount: discVal,
-        sellerPayout: sellerPayout,
-        totalAmount: grandTotal,
-        amountPaid,
-        amountDue,
-        paymentStatus: 'to_pay',
-        paymentMethod: 'cod',
-        discountReason
-      },
-      bookedByUserId: currentUser.id,
-      bookedByUserName: currentUser.name,
-      estimatedDelivery: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      status: initialStatus
-    });
-
+    setSaving(true);
     try {
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 }
+      const newShipment = await addShipment({
+        originBranchId,
+        destinationBranchId: destBranchId,
+        currentBranchId: originBranchId,
+        sender: {
+          name: senderName,
+          phone: senderPhone,
+          email: senderEmail,
+          nationalId: senderNid,
+          receiverTazkira: receiverNid.trim() || undefined,
+          address: senderAddress || 'Direct Branch Dropoff',
+          city: senderCity || originBranchObj?.city || 'Origin City',
+          province: senderProvince || originBranchObj?.province || 'Origin Province'
+        },
+        receiver: {
+          name: receiverName,
+          phone: receiverPhone,
+          altPhone: receiverAltPhone,
+          nationalId: receiverNid.trim() || undefined,
+          address: receiverAddress || 'Destination Branch Pickup',
+          city: receiverCity || destBranchObj?.city || 'Destination City',
+          province: receiverProvince || destBranchObj?.province || 'Destination Province'
+        },
+        packageInfo: {
+          category,
+          weightKg,
+          pieces,
+          dimensions,
+          description: description || `${pieces} package(s) of ${category}`,
+          serviceType,
+          isFragile
+        },
+        financials: {
+          productPrice: Number(productPriceAfn) || 0,
+          serviceFee: totalServiceFee,
+          destBranchCommission: Number(destCommission) || 0,
+          discountAmount: discVal,
+          sellerPayout: sellerPayout,
+          totalAmount: grandTotal,
+          amountPaid,
+          amountDue,
+          paymentStatus: 'to_pay',
+          paymentMethod: 'cod',
+          discountReason
+        },
+        bookedByUserId: currentUser.id,
+        bookedByUserName: currentUser.name,
+        estimatedDelivery: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        status: initialStatus
       });
-    } catch (e) {
-      // ignore
-    }
 
-    showToast(
-      `✓ Consignment #${newShipment.cnNumber} booked successfully! (ثبت بارنامه انجام شد)`,
-      'success',
-      'Booking Confirmed'
-    );
+      try {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      } catch (e) {
+        // ignore
+      }
 
-    if (andPrint) {
-      setSelectedShipmentForReceipt(newShipment);
-    } else {
-      setActiveView('parcels');
+      showToast(
+        `✓ Consignment #${newShipment.cnNumber} booked successfully! (ثبت بارنامه انجام شد)`,
+        'success',
+        'Booking Confirmed'
+      );
+
+      if (andPrint) {
+        setSelectedShipmentForReceipt(newShipment);
+      } else {
+        setActiveView('parcels');
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Booking could not be saved.', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -919,6 +929,7 @@ export const NewBookingModal: React.FC = () => {
             <div className="space-y-2 pt-1">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => handleSubmit(true)}
                 className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-lg shadow-red-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
@@ -928,6 +939,7 @@ export const NewBookingModal: React.FC = () => {
 
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => handleSubmit(false)}
                 className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >

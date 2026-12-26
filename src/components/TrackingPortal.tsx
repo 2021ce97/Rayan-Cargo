@@ -22,10 +22,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../context/I18nContext';
-import { BarcodeGenerator, QRCodeVisual } from './BarcodeGenerator';
+import { parcelTrackingUrl } from '../lib/parcelLabels';
+import { BarcodeGenerator } from './BarcodeGenerator';
 import { ShipmentStatus } from '../types';
 
-export const TrackingPortal: React.FC = () => {
+export const TrackingPortal: React.FC<{ initialCn?: string }> = ({ initialCn }) => {
   const { language } = useI18n();
   const { 
     t, 
@@ -36,7 +37,7 @@ export const TrackingPortal: React.FC = () => {
     shipments
   } = useApp();
 
-  const [inputCn, setInputCn] = useState(trackedShipment ? trackedShipment.cnNumber : '');
+  const [inputCn, setInputCn] = useState(initialCn || trackedShipment?.cnNumber || '');
   const [searched, setSearched] = useState(!!trackedShipment);
   const [notFound, setNotFound] = useState(false);
   const [searchError, setSearchError] = useState('');
@@ -72,6 +73,10 @@ export const TrackingPortal: React.FC = () => {
       setIsSearching(false);
     }
   };
+
+  useEffect(() => {
+    if (initialCn) void handleSearch(initialCn);
+  }, [initialCn]);
 
   const getStatusColor = (status: ShipmentStatus) => {
     switch (status) {
@@ -114,7 +119,7 @@ export const TrackingPortal: React.FC = () => {
 
   const copyShareLink = () => {
     if (!trackedShipment) return;
-    navigator.clipboard.writeText(`${window.location.origin}?track=${trackedShipment.cnNumber}`);
+    navigator.clipboard.writeText(parcelTrackingUrl(trackedShipment.cnNumber));
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

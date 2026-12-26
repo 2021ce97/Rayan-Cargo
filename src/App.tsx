@@ -73,10 +73,22 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 const MainLayout: React.FC = () => {
   const { activeView, isAuthenticated, currentUser, selectedShipmentForReceipt } = useApp();
 
+  const scannedCn = new URLSearchParams(window.location.search).get('track');
+  if (isAuthenticated && scannedCn) {
+    return (
+      <main className="mx-auto max-w-5xl p-4">
+        <a href={window.location.pathname} className="underline">Rayan Cargo</a>
+        <TrackingPortal initialCn={scannedCn} />
+        {selectedShipmentForReceipt && <PrintReceiptModal />}
+        <ToastContainer />
+      </main>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <>
-        <LoginPage />
+        <LoginPage initialCn={scannedCn || undefined} />
         {selectedShipmentForReceipt && <PrintReceiptModal />}
         <ToastContainer />
       </>

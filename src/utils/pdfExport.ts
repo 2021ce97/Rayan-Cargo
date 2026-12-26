@@ -1,3 +1,4 @@
+import { barcodeImage } from '../lib/parcelLabels';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas-pro';
 import { Shipment, Branch, formatReceiptPhone } from '../types';
@@ -775,13 +776,7 @@ export function generateReceiverReceiptPdf(shipment: Shipment, originBranch?: Br
     doc.rect(margin, y, contentWidth, 11.5);
     
     doc.setFillColor(15, 23, 42);
-    let barX = margin + 5;
-    const barsPattern = [2, 1, 3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 1, 3, 1, 2, 3, 1, 2, 4, 1, 2, 3, 1, 4, 2, 1, 3, 2, 1, 3, 1, 2, 4, 1, 3, 2, 1, 4, 2];
-    for (let i = 0; i < barsPattern.length; i++) {
-      const w = barsPattern[i] * 0.55;
-      doc.rect(barX, y + 1.2, w, 6.5, 'F');
-      barX += w + 0.9;
-    }
+    doc.addImage(barcodeImage(shipment.cnNumber), 'PNG', margin + 3, y + 1.2, 64, 6.5);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
@@ -1142,13 +1137,7 @@ export function generateSellerReceiptPdf(shipment: Shipment, originBranch?: Bran
     doc.rect(margin, y, contentWidth, 11.5);
     
     doc.setFillColor(15, 23, 42);
-    let barX = margin + 5;
-    const barsPattern = [2, 1, 3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 1, 3, 1, 2, 3, 1, 2, 4, 1, 2, 3, 1, 4, 2, 1, 3, 2, 1, 3, 1, 2, 4, 1, 3, 2, 1, 4, 2];
-    for (let i = 0; i < barsPattern.length; i++) {
-      const w = barsPattern[i] * 0.55;
-      doc.rect(barX, y + 1.2, w, 6.5, 'F');
-      barX += w + 0.9;
-    }
+    doc.addImage(barcodeImage(shipment.cnNumber), 'PNG', margin + 3, y + 1.2, 64, 6.5);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
@@ -2611,14 +2600,7 @@ export function generateThermalLabelPdf(
     const barcodeX = margin + 50;
     const barcodeY = y + 4;
     doc.setFillColor(15, 23, 42);
-    const barPattern = [2, 1, 3, 1, 1, 2, 4, 1, 2, 1, 3, 2, 1, 1, 3, 1, 2, 1, 4, 1];
-    let bx = barcodeX;
-    barPattern.forEach((w, i) => {
-      if (i % 2 === 0) {
-        doc.rect(bx, barcodeY, w * 1.2, 12, 'F');
-      }
-      bx += w * 1.2 + 1;
-    });
+    doc.addImage(barcodeImage(shipment.cnNumber), 'PNG', barcodeX, barcodeY, contentWidth - 51, 12);
     doc.setFont('courier', 'bold');
     doc.setFontSize(6.5);
     doc.setTextColor(15, 23, 42);
